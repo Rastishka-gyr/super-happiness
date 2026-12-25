@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Путь к Улыбке</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://api.fontsource.org/v1/css/google/inter.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none; /* Prevent pull-to-refresh on mobile */
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        /* Intro Screen */
+        .intro-screen {
+            position: absolute;
+            z-index: 50;
+            text-align: center;
+            background: rgba(15, 23, 42, 0.95);
+            padding: 2rem;
+            border-radius: 1rem;
+            border: 1px solid #334155;
+            max-width: 90%;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+        }
+
+        /* The Puzzle Grid */
+        .puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px;
+            width: 90vmin;
+            height: 90vmin;
+            max-width: 500px;
+            max-height: 500px;
+            background: #1e293b;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.2);
+            position: relative;
+            z-index: 10;
+            margin-bottom: 20px;
+        }
+
+        .cell {
+            background: #334155;
+            border-radius: 2px;
+            position: relative;
+            transition: background 0.1s;
+        }
+
+        .cell.target {
+            background: #fbbf24 !important;
+            box-shadow: inset 0 0 10px #d97706;
+        }
+
+        .cell.player {
+            background: #ffffff !important;
+            z-index: 5;
+            box-shadow: 0 0 10px white;
+        }
+
+        .cell.obstacle-cell {
+            background: #ef4444 !important;
+            box-shadow: inset 0 0 5px #991b1b;
+        }
+
+        /* Controls */
+        .controls-area {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 200px;
+            height: 200px;
+            z-index: 20;
+        }
+
+        .d-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.1s;
+            backdrop-filter: blur(4px);
+        }
+
+        .d-btn:active {
+            background: rgba(56, 189, 248, 0.5);
+            transform: scale(0.95);
+        }
+
+        .d-btn.up { grid-column: 2; grid-row: 1; }
+        .d-btn.left { grid-column: 1; grid-row: 2; }
+        .d-btn.down { grid-column: 2; grid-row: 2; }
+        .d-btn.right { grid-column: 3; grid-row: 2; }
+
+        /* Win Screen */
+        .win-screen {
+            position: absolute;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.98);
+            inset: 0;
+        }
+
+        .smiley {
+            font-size: 8rem;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-family: monospace;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            z-index: 30;
+        }
+        
+        .timer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-family: monospace;
+            color: #ef4444;
+            font-size: 1.2rem;
+            z-index: 30;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        
+        <!-- HUD -->
+        <div class="hud">
+            <div>Уровень: <span id="level-display">1</span>/3</div>
+            <div>Смертей: <span id="death-display">0</span></div>
+        </div>
+        <div class="timer" id="timer">00:00</div>
+
+        <!-- Intro -->
+        <div id="intro" class="intro-screen">
+            <h1 class="text-3xl font-bold mb-4 text-sky-400">Протокол :)</h1>
+            <p class="mb-6 text-slate-300 text-sm leading-relaxed">
+                Чтобы увидеть улыбку, пройдите через "Лабиринт Хаоса".
+                <br><br>
+                1. Используйте <strong>кнопки</strong> ниже для движения.<br>
+                2. Избегайте <strong>красных блоков</strong>.<br>
+                3. Доберитесь до <strong>желтой зоны</strong>.
+            </p>
+            <button onclick="startGame()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-8 rounded-full transition transform active:scale-95 shadow-lg shadow-sky-500/30">
+                Начать Испытание
+            </button>
+        </div>
+
+        <!-- Game Board -->
+        <div id="grid" class="puzzle-grid hidden">
+            <!-- Cells generated by JS -->
+        </div>
+
+        <!-- Mobile Controls -->
+        <div id="controls" class="controls-area hidden">
+            <div class="d-btn up" ontouchstart="handleInput('ArrowUp')" onmousedown="handleInput('ArrowUp')">▲</div>
+            <div class="d-btn left" ontouchstart="handleInput('ArrowLeft')" onmousedown="handleInput('ArrowLeft')">◀</div>
+            <div class="d-btn down" ontouchstart="handleInput('ArrowDown')" onmousedown="handleInput('ArrowDown')">▼</div>
+            <div class="d-btn right" ontouchstart="handleInput('ArrowRight')" onmousedown="handleInput('ArrowRight')">▶</div>
+        </div>
+
+        <!-- Win Screen -->
+        <div id="win-screen" class="win-screen">
+            <div class="smiley">:)</div>
+            <h2 class="text-3xl font-bold text-white mt-8 mb-2">Вы достигли счастья!</h2>
+            <p class="text-slate-300 mb-8">Время: <span id="final-time"></span></p>
+            <button onclick="location.reload()" class="border border-white/30 hover:bg-white/10 text-white py-2 px-6 rounded-lg transition">
+                Попробовать снова
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const GRID_SIZE = 8;
+        const gridEl = document.getElementById('grid');
+        const introEl = document.getElementById('intro');
+        const controlsEl = document.getElementById('controls');
+        const winScreenEl = document.getElementById('win-screen');
+        const levelDisplay = document.getElementById('level-display');
+        const deathDisplay = document.getElementById('death-display');
+        const timerEl = document.getElementById('timer');
+        const finalTimeEl = document.getElementById('final-time');
+
+        let playerPos = { x: 0, y: 0 };
+        let targetPos = { x: GRID_SIZE - 1, y: GRID_SIZE - 1 };
+        let obstacles = [];
+        let level = 1;
+        let deaths = 0;
+        let gameActive = false;
+        let startTime;
+        let timerInterval;
+
+        // Initialize Grid
+        function initGrid() {
+            gridEl.innerHTML = '';
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+                    
+                    if (x === 0 && y === 0) cell.classList.add('player');
+                    if (x === targetPos.x && y === targetPos.y) cell.classList.add('target');
+                    
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function startGame() {
+            introEl.classList.add('hidden');
+            gridEl.classList.remove('hidden');
+            controlsEl.classList.remove('hidden');
+            initGrid();
+            gameActive = true;
+            startTime = Date.now();
+            
+            timerInterval = setInterval(updateTimer, 1000);
+            startObstacles();
+            
+            // Keyboard support for desktop testing
+            window.addEventListener('keydown', (e) => handleInput(e.key));
+        }
+
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
+            timerEl.innerText = `${mins}:${secs}`;
+        }
+
+        function startObstacles() {
+            // Clear existing
+            obstacles.forEach(o => clearInterval(o.interval));
+            obstacles = [];
+
+            // Level configuration
+            let count = 2 + level; 
+            let speed = Math.max(300, 900 - (level * 200));
+
+            for(let i=0; i<count; i++) {
+                createObstacle(speed);
+            }
+        }
+
+        function createObstacle(speed) {
+            let x = Math.floor(Math.random() * GRID_SIZE);
+            let y = Math.floor(Math.random() * GRID_SIZE);
+            
+            // Don't spawn on player or target
+            while ((x === 0 && y === 0) || (x === targetPos.x && y === targetPos.y)) {
+                x = Math.floor(Math.random() * GRID_SIZE);
+                y = Math.floor(Math.random() * GRID_SIZE);
+            }
+
+            const obs = { x, y, direction: getRandomDirection(), interval: null, prevCell: null };
+            
+            obs.interval = setInterval(() => moveObstacle(obs), speed);
+            obstacles.push(obs);
+            updateObstacleVisual(obs);
+        }
+
+        function getRandomDirection() {
+            const dirs = [{x:0, y:-1}, {x:0, y:1}, {x:-1, y:0}, {x:1, y:0}];
+            return dirs[Math.floor(Math.random() * dirs.length)];
+        }
+
+        function moveObstacle(obs) {
+            if (!gameActive) return;
+
+            // Clear previous visual
+            if (obs.prevCell) {
+                obs.prevCell.classList.remove('obstacle-cell');
+                obs.prevCell = null;
+            }
+
+            let nextX = obs.x + obs.direction.x;
+            let nextY = obs.y + obs.direction.y;
+
+            // Bounce off walls
+            if (nextX < 0 || nextX >= GRID_SIZE || nextY < 0 || nextY >= GRID_SIZE) {
+                obs.direction = getRandomDirection();
+                return;
+            }
+
+            obs.x = nextX;
+            obs.y = nextY;
+            
+            updateObstacleVisual(obs);
+            checkCollision();
+        }
+
+        function updateObstacleVisual(obs) {
+            const cell = document.querySelector(`.cell[data-x="${obs.x}"][data-y="${obs.y}"]`);
+            if (cell) {
+                cell.classList.add('obstacle-cell');
+                obs.prevCell = cell;
+            }
+        }
+
+        function handleInput(key) {
+            if (!gameActive) return;
+
+            let dx = 0;
+            let dy = 0;
+
+            if (key === 'ArrowUp' || key === 'w') dy = -1;
+            if (key === 'ArrowDown' || key === 's') dy = 1;
+            if (key === 'ArrowLeft' || key === 'a') dx = -1;
+            if (key === 'ArrowRight' || key === 'd') dx = 1;
+
+            if (dx === 0 && dy === 0) return;
+
+            const newX = playerPos.x + dx;
+            const newY = playerPos.y + dy;
+
+            // Bounds check
+            if (newX >= 0 && newX < GRID_SIZE && newY >= 0 && newY < GRID_SIZE) {
+                movePlayer(newX, newY);
+            }
+        }
+
+        function movePlayer(x, y) {
+            // Remove old player marker
+            const oldCell = document.querySelector(`.cell[data-x="${playerPos.x}"][data-y="${playerPos.y}"]`);
+            if(oldCell) oldCell.classList.remove('player');
+
+            playerPos = { x, y };
+
+            // Add new player marker
+            const newCell = document.querySelector(`.cell[data-x="${playerPos.x}"][data-y="${playerPos.y}"]`);
+            if(newCell) newCell.classList.add('player');
+
+            checkWin();
+            checkCollision();
+        }
+
+        function checkCollision() {
+            const hit = obstacles.some(obs => obs.x === playerPos.x && obs.y === playerPos.y);
+            if (hit) {
+                die();
+            }
+        }
+
+        function checkWin() {
+            if (playerPos.x === targetPos.x && playerPos.y === targetPos.y) {
+                nextLevel();
+            }
+        }
+
+        function die() {
+            deaths++;
+            deathDisplay.innerText = deaths;
+            
+            // Visual feedback
+            gridEl.style.transform = 'translateX(5px)';
+            setTimeout(() => gridEl.style.transform = 'translateX(-5px)', 50);
+            setTimeout(() => gridEl.style.transform = 'translateX(0)', 100);
+
+            // Reset player
+            const oldCell = document.querySelector(`.cell[data-x="${playerPos.x}"][data-y="${playerPos.y}"]`);
+            if(oldCell) oldCell.classList.remove('player');
+            
+            playerPos = { x: 0, y: 0 };
+            const newCell = document.querySelector(`.cell[data-x="0"][data-y="0"]`);
+            if(newCell) newCell.classList.add('player');
+        }
+
+        function nextLevel() {
+            if (level >= 3) {
+                winGame();
+            } else {
+                level++;
+                levelDisplay.innerText = level;
+                
+                // Reset positions
+                const oldCell = document.querySelector(`.cell[data-x="${playerPos.x}"][data-y="${playerPos.y}"]`);
+                if(oldCell) oldCell.classList.remove('player');
+                
+                playerPos = { x: 0, y: 0 };
+                const newCell = document.querySelector(`.cell[data-x="0"][data-y="0"]`);
+                if(newCell) newCell.classList.add('player');
+                
+                // Increase difficulty
+                startObstacles();
+            }
+        }
+
+        function winGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            obstacles.forEach(o => clearInterval(o.interval));
+            winScreenEl.style.display = 'flex';
+            finalTimeEl.innerText = timerEl.innerText;
+        }
+
+    </script>
+</body>
+</html>
+
